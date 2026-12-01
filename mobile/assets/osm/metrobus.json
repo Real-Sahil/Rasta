@@ -1,7 +1,7 @@
 {
  "meta": {
   "source": "OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)",
-  "fetchedAt": "2026-11-13T13:17:28.416Z",
+  "fetchedAt": "2026-12-01T21:28:51.863Z",
   "bbox": "31.30,74.10,31.70,74.60",
   "query": "[out:json][timeout:90];rel[\"route\"=\"bus\"][\"name\"~\"Metro ?bus\",i][\"name\"!~\"feeder\",i](31.30,74.10,31.70,74.60)->.r;(.r;node(r.r););out body;",
   "relation": "relation/19984670",

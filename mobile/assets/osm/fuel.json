@@ -1,12 +1,25 @@
 {
  "meta": {
   "source": "OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)",
-  "fetchedAt": "2026-11-13T13:17:28.416Z",
+  "fetchedAt": "2026-12-01T21:28:51.863Z",
   "bbox": "31.30,74.10,31.70,74.60",
   "query": "[out:json][timeout:90];nwr[\"amenity\"=\"fuel\"](31.30,74.10,31.70,74.60);out center tags;",
-  "count": 178
+  "count": 179
  },
  "items": [
+  {
+   "id": "osm_node_271644021",
+   "kind": "fuel",
+   "name": "Total Gas Station",
+   "nameUrdu": null,
+   "lat": 31.4677272,
+   "lng": 74.3803489,
+   "address": "Ghazi Road",
+   "phone": null,
+   "open24h": null,
+   "emergency": null,
+   "osmId": "node/271644021"
+  },
   {
    "id": "osm_node_272343625",
    "kind": "fuel",

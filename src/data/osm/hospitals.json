@@ -1,10 +1,10 @@
 {
  "meta": {
   "source": "OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)",
-  "fetchedAt": "2026-11-13T13:17:28.416Z",
+  "fetchedAt": "2026-12-01T21:28:51.863Z",
   "bbox": "31.30,74.10,31.70,74.60",
   "query": "[out:json][timeout:90];nwr[\"amenity\"=\"hospital\"](31.30,74.10,31.70,74.60);out center tags;",
-  "count": 227
+  "count": 228
  },
  "items": [
   {
@@ -2398,6 +2398,19 @@
    "open24h": null,
    "emergency": null,
    "osmId": "node/14277412024"
+  },
+  {
+   "id": "osm_node_14379182507",
+   "kind": "hospital",
+   "name": "Pakistan Homeopathic Hospital",
+   "nameUrdu": null,
+   "lat": 31.563573,
+   "lng": 74.3402737,
+   "address": null,
+   "phone": null,
+   "open24h": null,
+   "emergency": null,
+   "osmId": "node/14379182507"
   },
   {
    "id": "osm_way_151735321",

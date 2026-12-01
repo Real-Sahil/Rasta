@@ -1,14 +1,14 @@
 {
  "meta": {
   "source": "OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)",
-  "fetchedAt": "2026-11-19T21:49:09.341Z",
+  "fetchedAt": "2026-12-01T21:28:51.863Z",
   "bbox": null,
   "query": "per city: rel[\"type\"=\"route\"][\"route\"~\"^(bus|trolleybus|light_rail|subway|train|tram|monorail)$\"][name|network ~ metro|brt|bus rapid|green line|red line|blue line|orange line|zu peshawar|zu bus]",
   "cities": {
    "islamabad_rawalpindi": {
     "bbox": "33.45,72.80,33.85,73.30",
     "lines": [
-     "Red Metro Bus Track (32, from track-unordered)"
+     "Red Metro Bus Track (22, from track-unordered)"
     ],
     "candidates": [
      "ریڈ میٹرو بس ٹریک"
@@ -25,7 +25,8 @@
    },
    "peshawar": {
     "bbox": "33.90,71.38,34.12,71.68",
-    "failed": true
+    "lines": [],
+    "candidates": []
    },
    "karachi": {
     "bbox": "24.75,66.85,25.10,67.30",
