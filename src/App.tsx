@@ -29,7 +29,9 @@ import { fetchCityWeather, WeatherData } from './services/weatherService';
 import { incidentSyncService, SyncStatusInfo } from './services/incidentSyncService';
 import { speechNavigator } from './services/speechNavigation';
 import { stepAnnouncement } from './core/announcer';
-import { fetchActiveIncidents, submitIncident, confirmIncident } from './services/incidentsApi';
+import { fetchActiveIncidents, submitIncident, confirmIncident, ApiError } from './services/incidentsApi';
+import { sendRouteFeedback, type RouteProblem } from './services/routeFeedbackApi';
+import { RouteProblemSheet } from './components/RouteProblemSheet';
 import { buzz } from './services/haptics';
 import { haversineM } from './core/geo';
 import { useAppStore, activeRouteOf } from './core/store';
@@ -89,6 +91,8 @@ function MainApp() {
   const [selectedMultimodalMode, setSelectedMultimodalMode] = useState('metrobus');
   const [selectedMapMarker, setSelectedMapMarker] = useState<MapLibreMarkerData | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [problemOpen, setProblemOpen] = useState(false);
+  const [problemSending, setProblemSending] = useState(false);
   const [syncInfo, setSyncInfo] = useState<SyncStatusInfo>({
     isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
     lastSyncedTimestamp: null,
@@ -256,6 +260,27 @@ function MainApp() {
       else { await navigator.clipboard.writeText(text); flash(t.shareCopied); }
     } catch (e) {
       if ((e as DOMException)?.name !== 'AbortError') { try { await navigator.clipboard.writeText(text); flash(t.shareCopied); } catch { /* nothing more to try */ } }
+    }
+  };
+
+  // "Report a problem with this route": the vehicle's spot on the route (or the raw fix while off route), the step being driven.
+  const handleRouteProblem = async (problem: RouteProblem) => {
+    const st = store();
+    const route = st.routes.find((r) => r.id === st.activeRouteId);
+    const pos = st.session?.snapped ?? st.fix;
+    if (!pos || !route) { setProblemOpen(false); return; }
+    const step = route.steps[st.session?.stepIndex ?? 0];
+    setProblemSending(true);
+    try {
+      await sendRouteFeedback({ problem, lat: pos.lat, lng: pos.lng, step: step?.instruction ?? null, source: st.routesSource === 'estimate' ? 'estimate' : 'network' });
+      flash(t.repThanks);
+      buzz('confirm');
+    } catch (e) {
+      const code = e instanceof ApiError ? e.code : '';
+      flash(code === 'duplicate_report' ? t.repDuplicate : code === 'rate_limited' ? t.repLimit : code === 'no_backend' ? t.repNoBackend : t.rpFailed);
+    } finally {
+      setProblemSending(false);
+      setProblemOpen(false);
     }
   };
 
@@ -493,7 +518,11 @@ function MainApp() {
               onToggleMute={() => store().toggleMute()}
               onExit={() => store().stopNavigation()}
               onShare={() => void handleShareTrip()}
+              onReport={() => setProblemOpen(true)}
             />
+          )}
+          {problemOpen && session && (
+            <RouteProblemSheet isRtl={isRtl} sending={problemSending} onPick={(p) => void handleRouteProblem(p)} onClose={() => { if (!problemSending) setProblemOpen(false); }} />
           )}
 
           <Suspense fallback={<Loading />}>

@@ -25,6 +25,20 @@ class ReportsApi {
 
   Future<void> sendTransitReport({required String city, required String kind, required String mode, required int value}) =>
       client.authed('transit_report', {'city': city, 'kind': kind, 'mode': mode, 'value': value});
+
+  /// "Report a problem with this route" from the driving screen.
+  Future<void> sendRouteFeedback({required String problem, required LatLng at, String? step, required bool estimate, required String platform}) =>
+      client.authed('route_feedback', routeFeedbackBody(problem: problem, at: at, step: step, estimate: estimate, platform: platform));
+}
+
+const routeProblems = ['wrong_turn', 'road_closed', 'no_road', 'voice', 'other'];
+
+/// The point is rounded to 3 decimals (~100 m) here; the server refuses anything finer. Same as the web app.
+Map<String, Object?> routeFeedbackBody({required String problem, required LatLng at, String? step, required bool estimate, required String platform}) {
+  double r3(double x) => (x * 1000).round() / 1000;
+  var s = step?.trim() ?? '';
+  if (s.length > 80) s = s.substring(0, 80);
+  return {'problem': problem, 'lat': r3(at.lat), 'lng': r3(at.lng), 'road': s.isEmpty ? null : s, 'source': estimate ? 'estimate' : 'osrm', 'platform': platform};
 }
 
 const reportModes = ['metrobus', 'orange_line', 'bus', 'van', 'rickshaw', 'taxi', 'ride_hail'];

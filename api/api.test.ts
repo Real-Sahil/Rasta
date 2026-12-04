@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { PGlite } from '@electric-sql/pglite';
 import { readFileSync, readdirSync } from 'node:fs';
-import { createApi, signToken, verifyToken, validateNewIncident, validateTransitReport } from './index';
+import { createApi, signToken, verifyToken, validateNewIncident, validateTransitReport, validateRouteFeedback } from './index';
 
 const SECRET = 'test-secret';
 const migrationsDir = new URL('../db/migrations/', import.meta.url);
@@ -320,5 +320,52 @@ describe('nearby (Geoapify Places)', () => {
     expect((await get(make(), 'kind=fuel&near=52.9,-1.47')).status).toBe(400);
     expect((await get(make(), 'kind=fuel')).status).toBe(400);
     expect((await get(api, 'kind=fuel&near=30,71')).status).toBe(404);
+  });
+});
+
+describe('route feedback', () => {
+  const rf = (over: Record<string, unknown> = {}) => ({ problem: 'wrong_turn', lat: 31.52049, lng: 74.35871, road: 'Canal Road', source: 'osrm', ...over });
+  const adminList = async () => (await (await admin.handle(new Request('https://x.test/api?op=admin_list', { headers: { authorization: 'Bearer admin-key-for-tests' } }))).json()) as any;
+
+  it('validates and rounds the point to ~100 m', () => {
+    const v = validateRouteFeedback(rf()) as any;
+    expect(v.ok).toBe(true);
+    expect(v.value).toMatchObject({ lat: 31.52, lng: 74.359, road: 'Canal Road', platform: 'web' });
+    expect((validateRouteFeedback(rf({ road: '  ' })) as any).value.road).toBeNull();
+    for (const bad of [{ problem: 'slow' }, { lat: 51.5 }, { lng: 'x' }, { source: 'google' }, { platform: 'windows' }]) {
+      expect(validateRouteFeedback(rf(bad)).ok).toBe(false);
+    }
+    expect(validateRouteFeedback(null).ok).toBe(false);
+  });
+
+  it('needs a token, stores the report, refuses a repeat tap and finer coordinates', async () => {
+    expect((await call('POST', 'route_feedback', { body: rf() })).status).toBe(401);
+    const a = await newToken();
+    expect((await call('POST', 'route_feedback', { token: a, ip: '6.6.6.1', body: rf() })).status).toBe(201);
+    expect((await call('POST', 'route_feedback', { token: a, ip: '6.6.6.1', body: rf({ lat: 31.521 }) })).status).toBe(409);
+    expect((await call('POST', 'route_feedback', { token: a, ip: '6.6.6.1', body: rf({ problem: 'road_closed', platform: 'android' }) })).status).toBe(201);
+    await expect(pg.query(`insert into route_feedback (created_by, ip_hash, problem, lat, lng, source, platform) values (gen_random_uuid(),'x','other',31.52049,74.3,'osrm','web')`)).rejects.toThrow();
+    const list = await adminList();
+    expect(list.routeFeedback.find((r: any) => r.problem === 'road_closed')).toMatchObject({ lat: 31.52, platform: 'android', road: 'Canal Road' });
+  });
+
+  it('limits a device to 10 an hour', async () => {
+    const a = await newToken();
+    let last = 0;
+    for (let i = 0; i < 11; i++) last = (await call('POST', 'route_feedback', { token: a, ip: '6.6.6.2', body: rf({ lat: 30 + i * 0.01 }) })).status;
+    expect(last).toBe(429);
+  });
+
+  it('counts Geoapify calls per day and warns the admin at 80% of the free tier', async () => {
+    await pg.exec(`delete from provider_usage`);
+    const geo = createApi({ db: async (t, p) => (await pg.query(t, p as any[])).rows, secret: SECRET, now: () => clock, geoapifyKey: 'k',
+      fetchFn: (async () => new Response(JSON.stringify({ features: [] }), { headers: { 'content-type': 'application/json' } })) as any });
+    await geo.handle(new Request('https://x.test/api?op=geocode&q=Liberty'));
+    await geo.handle(new Request('https://x.test/api?op=geocode&q=Gulberg'));
+    let u = (await adminList()).usage;
+    expect(u).toMatchObject({ provider: 'geoapify', limit: 3000, today: 2, warn: false });
+    await pg.exec(`update provider_usage set calls = 2400`);
+    u = (await adminList()).usage;
+    expect(u.warn).toBe(true);
   });
 });

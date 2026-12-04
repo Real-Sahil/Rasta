@@ -1,7 +1,7 @@
 // Regenerates mobile/lib/l10n_web.dart from src/data/locales.ts. Run from the repo root: node mobile/tool/gen_web_strings.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
 const src = readFileSync('src/data/locales.ts', 'utf8').split('\n');
-const want = /^(legalTitle|legalClose|legalTab\w+|legalAccept|legalNotice\d|legalTerms\d|legalPrivacy[135]|rep\w+)$/;
+const want = /^(legalTitle|legalClose|legalTab\w+|legalAccept|legalNotice\d|legalTerms\d|legalPrivacy[135]|rep\w+|rp\w+)$/;
 const langs = {}; let order = ['en', 'ur', 'pa', 'ar']; let li = -1; const seen = new Set();
 for (const line of src) {
   const m = line.match(/^\s*([A-Za-z0-9_]+): (['"])(.*)\2,?\s*$/);

@@ -115,6 +115,15 @@ await page.waitForTimeout(2500);
 const t = await text();
 check('a route is shown with distance and time', /\d+ mins/.test(t) && !/Estimated route \(offline\)/.test(t));
 
+// 4a. while driving, "report a problem with this route" sends one choice and says thanks
+await page.getByRole('button', { name: /start navigation/i }).first().click();
+await page.waitForSelector('[data-testid="hud-report"]', { timeout: 5000 }).catch(() => {});
+await page.locator('[data-testid="hud-report"]').click();
+await page.locator('[data-testid="rp-road_closed"]').click();
+await page.waitForTimeout(600);
+check('a route problem is sent from the driving screen and acknowledged', apiCalls.includes('POST route_feedback') && /Your report was sent/.test(await text()));
+await page.getByRole('button', { name: 'Exit' }).click(); await page.waitForTimeout(500);
+
 // 4c. From / To panel: shows "Your location" as the start, and a custom start makes the route a preview
 check('From / To panel appears with "Your location" as the start', await page.locator('input[type=text]').count() >= 2 && (await page.locator('input[type=text]').first().inputValue()) === 'Your location');
 await page.locator('input[type=text]').first().fill('Badshahi'); await page.waitForTimeout(800);

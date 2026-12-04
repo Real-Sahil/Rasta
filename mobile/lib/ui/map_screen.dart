@@ -23,6 +23,8 @@ import 'fare_compare.dart';
 import 'motion.dart';
 import '../services/gps_service.dart';
 import '../services/error_reporter.dart';
+import '../services/reports_api.dart';
+import 'route_problem_sheet.dart';
 import '../services/search_service.dart';
 import '../state/app_state.dart';
 
@@ -39,8 +41,9 @@ LatLng pointAhead(LatLng p, double bearing, double meters) {
 }
 
 class MapScreen extends StatefulWidget {
-  const MapScreen({super.key, required this.app});
+  const MapScreen({super.key, required this.app, this.api});
   final AppState app;
+  final ReportsApi? api;
   @override
   State<MapScreen> createState() => _MapScreenState();
 }
@@ -266,7 +269,7 @@ class _MapScreenState extends State<MapScreen> {
             SafeArea(
               child: Padding(
                 padding: const EdgeInsets.all(12),
-                child: SlideSwitcher(child: app.navigating ? NavHud(app: app) : SearchPanel(app: app)),
+                child: SlideSwitcher(child: app.navigating ? NavHud(app: app, api: widget.api) : SearchPanel(app: app)),
               ),
             ),
             if (app.navigating || app.destination == null)
@@ -527,7 +530,7 @@ class _SearchPanelState extends State<SearchPanel> {
                   _to.text = app.destination?.name == 'me' ? tr(lang, 'yourLocation') : (app.destination?.name ?? '');
                   _from.text = app.origin?.name == 'me' ? '' : (app.origin?.name ?? '');
                 }),
-                IconButton(tooltip: tr(lang, 'clear'), icon: const Icon(Icons.close), onPressed: app.clear),
+            IconButton(tooltip: tr(lang, 'clear'), icon: const Icon(Icons.close), onPressed: app.clear),
               ],
               PopupMenuButton<String>(
                 icon: const Icon(Icons.translate),
@@ -691,8 +694,9 @@ class RouteSheet extends StatelessWidget {
 
 // ------------------------------------------------------------------ driving HUD
 class NavHud extends StatelessWidget {
-  const NavHud({super.key, required this.app});
+  const NavHud({super.key, required this.app, this.api});
   final AppState app;
+  final ReportsApi? api;
 
   IconData _icon(String m) => switch (m) {
         'turn-left' => Icons.turn_left,
@@ -813,6 +817,8 @@ class NavHud extends StatelessWidget {
                 SharePlus.instance.share(ShareParams(text: text)); // one-off snapshot, not live tracking
               },
             ),
+            if (api != null)
+              IconButton(tooltip: tr(lang, 'rpButton'), icon: const Icon(Icons.outlined_flag), onPressed: () => showRouteProblemSheet(context, app, api!)),
             IconButton(tooltip: tr(lang, 'clear'), icon: const Icon(Icons.close), onPressed: app.clear),
           ]),
         ),

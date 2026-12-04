@@ -7,10 +7,11 @@
  *   POST /api?op=act                body: { id, action }               action = confirm | flag   (token)
  *   POST /api?op=transit_report     body: { city, kind, mode, value }  fare (PKR) or delay (min)  (token)
  *   GET  /api?op=transit_stats&city= -> { stats: [...] }               median/quartiles, only with >=5 reports from >=3 devices
+ *   POST /api?op=route_feedback     body: { problem, lat, lng, road?, source, platform? }  a problem with a route (token)
  *   POST /api?op=log                body: { kind, message, ... }       client error report       (IP-limited)
- *   GET  /api?op=admin_list         -> reports (incl. hidden) + errors (Authorization: Bearer ADMIN_KEY)
+ *   GET  /api?op=admin_list         -> reports (incl. hidden), errors, route feedback, Geoapify usage (Authorization: Bearer ADMIN_KEY)
  *   POST /api?op=admin_set          body: { id, action }               hide | restore | delete   (ADMIN_KEY)
- *   POST /api?op=admin_purge        -> deletes expired reports (>7 d) and old errors (>14 d)  (ADMIN_KEY)
+ *   POST /api?op=admin_purge        -> deletes expired reports (>7 d), old errors (>14 d), route feedback (>90 d), usage (>60 d)
  *   Admin operations answer 404 until the ADMIN_KEY environment variable is set.
  *
  * Everything lives in this one file on purpose: it has no relative imports, so it deploys identically
@@ -129,6 +130,27 @@ export function validateTransitReport(b: any): { ok: true; value: TransitReportI
   if (!Number.isInteger(b.value) || b.value < 1 || b.value > max) return { ok: false, error: 'invalid_value' };
   return { ok: true, value: { city: b.city, kind: b.kind, mode: b.mode, value: b.value } };
 }
+
+export const ROUTE_PROBLEMS = ['wrong_turn', 'road_closed', 'no_road', 'voice', 'other'];
+export interface RouteFeedbackInput { problem: string; lat: number; lng: number; road: string | null; source: 'osrm' | 'estimate'; platform: 'web' | 'android' | 'ios' }
+
+/** One point on the route, kept at ~100 m (3 decimals) whatever the client sent; Pakistan only; no free text. */
+export function validateRouteFeedback(b: any): { ok: true; value: RouteFeedbackInput } | { ok: false; error: string } {
+  if (!b || typeof b !== 'object') return { ok: false, error: 'invalid_body' };
+  if (!ROUTE_PROBLEMS.includes(b.problem)) return { ok: false, error: 'invalid_problem' };
+  const lat = Math.round(Number(b.lat) * 1000) / 1000, lng = Math.round(Number(b.lng) * 1000) / 1000;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < PK_BOX.minLat || lat > PK_BOX.maxLat || lng < PK_BOX.minLng || lng > PK_BOX.maxLng) {
+    return { ok: false, error: 'invalid_location' };
+  }
+  if (b.source !== 'osrm' && b.source !== 'estimate') return { ok: false, error: 'invalid_source' };
+  const platform = b.platform === undefined ? 'web' : b.platform;
+  if (!['web', 'android', 'ios'].includes(platform)) return { ok: false, error: 'invalid_platform' };
+  const road = typeof b.road === 'string' && b.road.trim() ? b.road.trim().slice(0, 80) : null;
+  return { ok: true, value: { problem: b.problem, lat, lng, road, source: b.source, platform } };
+}
+
+/** Free-tier daily limit of the Geoapify plan in use; the admin page warns at 80 %. */
+export const GEOAPIFY_DAILY_LIMIT = 3000;
 
 // ------------------------------------------------------------------ handlers
 /** Geoapify Places (GeoJSON) -> the bundled-POI shape. OSM tags come from datasource.raw; unknown stays null. */
@@ -252,6 +274,30 @@ export function createApi({ db, secret, now = Date.now, adminKey, geoapifyKey, f
       }
     },
 
+    async routeFeedback(req: Request) {
+      const device = deviceOf(req);
+      if (!device) return fail(401, 'unauthorized');
+      const v = validateRouteFeedback(await readJson(req));
+      if (!v.ok) return fail(400, v.error);
+      try {
+        await db('insert into route_feedback (created_by, ip_hash, problem, lat, lng, road, source, platform) values ($1,$2,$3,$4,$5,$6,$7,$8)',
+          [device, ipHashOf(req), v.value.problem, v.value.lat, v.value.lng, v.value.road, v.value.source, v.value.platform]);
+        return json(201, { ok: true });
+      } catch (e) {
+        return dbError(e);
+      }
+    },
+
+    /** Counts a real call to Geoapify (edge-cache hits never get here). Never fails the request it belongs to. */
+    async countUsage(kind: 'geocode' | 'nearby') {
+      try {
+        await db(`insert into provider_usage (day, provider, kind, calls) values ((now() at time zone 'utc')::date, 'geoapify', $1, 1)
+                  on conflict (day, provider, kind) do update set calls = provider_usage.calls + 1`, [kind]);
+      } catch (e: any) {
+        console.error('usage count', e?.message || 'error');
+      }
+    },
+
     /** Medians over a window (fares 60 days, delays 3 hours). A group is only shown with >=5 reports from >=3 devices. */
     async transitStats(req: Request) {
       const city = new URL(req.url).searchParams.get('city') ?? '';
@@ -311,7 +357,13 @@ export function createApi({ db, secret, now = Date.now, adminKey, geoapifyKey, f
              from incidents where created_at > now() - interval '7 days' order by created_at desc limit 300`
         );
         const errors = await db(`select id, created_at, kind, platform, message, stack, url, user_agent, release from client_errors order by created_at desc limit 100`);
-        return json(200, { incidents, errors });
+        const routeFeedback = await db(`select id, created_at, problem, lat, lng, road, source, platform, left(created_by::text, 8) as device
+                                          from route_feedback where created_at > now() - interval '30 days' order by created_at desc limit 300`);
+        const usageRows = await db(`select day::text as day, kind, calls, day = (now() at time zone 'utc')::date as today from provider_usage
+                                     where provider = 'geoapify' and day > (now() at time zone 'utc')::date - 14 order by day desc, kind`);
+        const todayCalls = usageRows.filter((r) => r.today).reduce((n, r) => n + Number(r.calls), 0);
+        const usage = { provider: 'geoapify', limit: GEOAPIFY_DAILY_LIMIT, today: todayCalls, warn: todayCalls >= GEOAPIFY_DAILY_LIMIT * 0.8, days: usageRows };
+        return json(200, { incidents, errors, routeFeedback, usage });
       } catch (e) {
         return dbError(e);
       }
@@ -337,7 +389,9 @@ export function createApi({ db, secret, now = Date.now, adminKey, geoapifyKey, f
         const a = await db(`delete from incidents where expires_at < now() - interval '7 days' returning id`);
         const e = await db(`delete from client_errors where created_at < now() - interval '14 days' returning id`);
         const tr = await db(`delete from transit_reports where created_at < now() - interval '120 days' returning id`);
-        return json(200, { incidents: a.length, errors: e.length, transitReports: tr.length });
+        const rf = await db(`delete from route_feedback where created_at < now() - interval '90 days' returning id`);
+        const u = await db(`delete from provider_usage where day < (now() at time zone 'utc')::date - 60 returning day`);
+        return json(200, { incidents: a.length, errors: e.length, transitReports: tr.length, routeFeedback: rf.length, usageDays: u.length });
       } catch (e) {
         return dbError(e);
       }
@@ -358,6 +412,7 @@ export function createApi({ db, secret, now = Date.now, adminKey, geoapifyKey, f
         if (lat >= PK_BOX.minLat && lat <= PK_BOX.maxLat && lng >= PK_BOX.minLng && lng <= PK_BOX.maxLng) params.set('bias', `proximity:${lng},${lat}`);
       }
       try {
+        await this.countUsage('geocode');
         const r = await fetchFn(`https://api.geoapify.com/v1/geocode/search?${params}`, { signal: AbortSignal.timeout(6000) });
         if (!r.ok) {
           console.error('geocode upstream', r.status); // status only: never the query
@@ -384,6 +439,7 @@ export function createApi({ db, secret, now = Date.now, adminKey, geoapifyKey, f
       if (lat < PK_BOX.minLat || lat > PK_BOX.maxLat || lng < PK_BOX.minLng || lng > PK_BOX.maxLng) return fail(400, 'outside_pakistan');
       const params = new URLSearchParams({ categories: category, filter: `circle:${lng},${lat},50000`, bias: `proximity:${lng},${lat}`, limit: '30', apiKey: geoapifyKey });
       try {
+        await this.countUsage('nearby');
         const r = await fetchFn(`https://api.geoapify.com/v2/places?${params}`, { signal: AbortSignal.timeout(8000) });
         if (!r.ok) {
           console.error('nearby upstream', r.status);
@@ -405,6 +461,7 @@ export function createApi({ db, secret, now = Date.now, adminKey, geoapifyKey, f
       if (req.method === 'POST' && op === 'log') return this.log(req);
       if (req.method === 'POST' && op === 'transit_report') return this.transitReport(req);
       if (req.method === 'GET' && op === 'transit_stats') return this.transitStats(req);
+      if (req.method === 'POST' && op === 'route_feedback') return this.routeFeedback(req);
       if (req.method === 'GET' && op === 'geocode') return this.geocode(req);
       if (req.method === 'GET' && op === 'nearby') return this.nearby(req);
       if (op?.startsWith('admin_')) {

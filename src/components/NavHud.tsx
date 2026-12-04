@@ -10,7 +10,7 @@ import { VoiceLang } from '../core/phrases';
 import { useMobilityTheme } from './ThemeLayoutWrapper';
 import { useSkin, CHAMAK_STRIP } from './chamakSkin';
 import { LuceHud, NastaliqHud } from './SkinHuds';
-import { CornerUpLeft, CornerUpRight, ArrowUp, CheckCircle, Volume2, VolumeX, RotateCcw, Gauge, Loader2, Share2 } from 'lucide-react';
+import { CornerUpLeft, CornerUpRight, ArrowUp, CheckCircle, Volume2, VolumeX, RotateCcw, Gauge, Loader2, Share2, Flag } from 'lucide-react';
 
 interface NavHudProps {
   route: RouteOption;
@@ -25,6 +25,8 @@ interface NavHudProps {
   onToggleMute: () => void;
   onExit: () => void;
   onShare?: () => void;
+  /** Opens the "problem with this route" sheet. */
+  onReport?: () => void;
 }
 
 interface HudPal { card: string; rule: string; dist: string; text: string; btn: string; eta: string; badge: string; radius: string }
@@ -53,7 +55,7 @@ const HUD: Record<string, Record<'light' | 'dark', HudPal>> = {
 
 const fmtDistance = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m / 10) * 10} m`);
 
-export const NavHud: React.FC<NavHudProps> = ({ route, session, speedKmh, muted, rerouting, voiceNotice = null, isRtl, onRepeat, onToggleMute, onExit, onShare }) => {
+export const NavHud: React.FC<NavHudProps> = ({ route, session, speedKmh, muted, rerouting, voiceNotice = null, isRtl, onRepeat, onToggleMute, onExit, onShare, onReport }) => {
   const step = route.steps[session.upcomingStepIndex] ?? route.steps[route.steps.length - 1];
   const eta = new Date(Date.now() + session.remainingS * 1000);
   const etaClock = eta.toLocaleTimeString(isRtl ? 'ur-PK' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -73,7 +75,7 @@ export const NavHud: React.FC<NavHudProps> = ({ route, session, speedKmh, muted,
   const k = { ...(HUD[skin] ?? HUD.chamak)[light ? 'light' : 'dark'], warn: light ? 'text-amber-800' : 'text-amber-300', speed: light ? 'text-emerald-700' : 'text-emerald-400' };
   if (skin === 'luce' || skin === 'nastaliq') {
     const H = skin === 'luce' ? LuceHud : NastaliqHud;
-    return <H route={route} session={session} speedKmh={speedKmh} muted={muted} rerouting={rerouting} voiceNotice={voiceNotice} isRtl={isRtl} language={language} light={light} onRepeat={onRepeat} onToggleMute={onToggleMute} onExit={onExit} onShare={onShare} />;
+    return <H route={route} session={session} speedKmh={speedKmh} muted={muted} rerouting={rerouting} voiceNotice={voiceNotice} isRtl={isRtl} language={language} light={light} onRepeat={onRepeat} onToggleMute={onToggleMute} onExit={onExit} onShare={onShare} onReport={onReport} reportLabel={t.rpButton} />;
   }
   const Icon = step.maneuver === 'turn-left' ? CornerUpLeft : step.maneuver === 'turn-right' ? CornerUpRight : step.maneuver === 'arrive' ? CheckCircle : ArrowUp;
 
@@ -139,6 +141,11 @@ export const NavHud: React.FC<NavHudProps> = ({ route, session, speedKmh, muted,
             {onShare && (
               <button type="button" onClick={onShare} aria-label="Share trip" className={`w-9 h-9 rounded-full flex items-center justify-center cursor-pointer active:scale-95 transition-transform ${chamak ? k.btn : 'bg-white/10 hover:bg-white/20'}`}>
                 <Share2 className="w-4 h-4" />
+              </button>
+            )}
+            {onReport && (
+              <button type="button" onClick={onReport} aria-label={t.rpButton} title={t.rpButton} data-testid="hud-report" className={`w-9 h-9 rounded-full flex items-center justify-center cursor-pointer active:scale-95 transition-transform ${chamak ? k.btn : 'bg-white/10 hover:bg-white/20'}`}>
+                <Flag className="w-4 h-4" />
               </button>
             )}
             <button type="button" onClick={onRepeat} aria-label="Repeat instruction" className={`w-9 h-9 rounded-full flex items-center justify-center cursor-pointer active:scale-95 transition-transform ${chamak ? k.btn : 'bg-white/10 hover:bg-white/20'}`}>

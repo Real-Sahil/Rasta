@@ -51,7 +51,7 @@ class _HomeShellState extends State<HomeShell> {
         final tab = app.navigating ? 0 : _tab;
         return Scaffold(
           body: IndexedStack(index: tab, children: [
-            MapScreen(app: app),
+            MapScreen(app: app, api: widget.api),
             // The map is a native view, so it never fades; the other tabs rise in when chosen.
             _lazy(1, () => TabEntrance(active: tab == 1, child: IncidentsScreen(app: app, api: widget.api, active: tab == 1))),
             _lazy(2, () => TabEntrance(active: tab == 2, child: TransitScreen(app: app, api: widget.api, active: tab == 2, onRouteTo: () => _open(0)))),

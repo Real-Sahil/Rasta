@@ -6,7 +6,7 @@ import React from 'react';
 import { RouteOption } from '../types';
 import { NavSession } from '../core/navigation';
 import { PHRASES, phraseForManeuver } from '../core/phrases';
-import { CornerUpLeft, CornerUpRight, ArrowUp, CheckCircle, Volume2, VolumeX, RotateCcw, Share2, Loader2, Gauge } from 'lucide-react';
+import { CornerUpLeft, CornerUpRight, ArrowUp, CheckCircle, Volume2, VolumeX, RotateCcw, Share2, Loader2, Gauge, Flag } from 'lucide-react';
 
 export interface SkinHudProps {
   route: RouteOption;
@@ -22,15 +22,18 @@ export interface SkinHudProps {
   onToggleMute: () => void;
   onExit: () => void;
   onShare?: () => void;
+  onReport?: () => void;
+  reportLabel?: string;
 }
 
 const fmtDistance = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m / 10) * 10} m`);
 const iconFor = (m: string) => (m === 'turn-left' ? CornerUpLeft : m === 'turn-right' ? CornerUpRight : m === 'arrive' ? CheckCircle : ArrowUp);
 
 /** Shared row of small controls, tinted by the skin. */
-const Controls: React.FC<SkinHudProps & { btn: string }> = ({ btn, muted, isRtl, onShare, onRepeat, onToggleMute, onExit }) => (
+const Controls: React.FC<SkinHudProps & { btn: string }> = ({ btn, muted, isRtl, onShare, onReport, reportLabel, onRepeat, onToggleMute, onExit }) => (
   <div className="flex items-center gap-1.5 shrink-0">
     {onShare && <button type="button" onClick={onShare} aria-label="Share trip" className={`p-1.5 rounded-lg cursor-pointer ${btn}`}><Share2 className="w-3.5 h-3.5" /></button>}
+    {onReport && <button type="button" onClick={onReport} aria-label={reportLabel} title={reportLabel} className={`p-1.5 rounded-lg cursor-pointer ${btn}`}><Flag className="w-3.5 h-3.5" /></button>}
     <button type="button" onClick={onRepeat} aria-label="Repeat instruction" className={`p-1.5 rounded-lg cursor-pointer ${btn}`}><RotateCcw className="w-3.5 h-3.5" /></button>
     <button type="button" onClick={onToggleMute} aria-label={muted ? 'Unmute voice' : 'Mute voice'} className={`p-1.5 rounded-lg cursor-pointer ${muted ? 'bg-amber-600 text-white' : btn}`}>
       {muted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
