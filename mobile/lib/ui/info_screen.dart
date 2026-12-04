@@ -5,6 +5,7 @@ import '../state/app_state.dart';
 import 'chamak.dart';
 import 'conditions_card.dart';
 import 'legal_screen.dart';
+import 'offline_map_card.dart';
 
 class InfoScreen extends StatelessWidget {
   const InfoScreen({super.key, required this.app});
@@ -45,6 +46,8 @@ class InfoScreen extends StatelessWidget {
         ]),
         const SizedBox(height: 8),
         ConditionsCard(app: app),
+        const SizedBox(height: 8),
+        OfflineMapCard(lang: lang),
         const SizedBox(height: 8),
         ListTile(
           leading: const Icon(Icons.history),

@@ -9,6 +9,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 // brightnesses, and every tap must actually find its button (nothing is skipped).
 void main() {
   Future<void> tapVisible(WidgetTester t, Finder f) async {
+    // The Info list is built lazily: controls scrolled far off-screen are not in the tree, so go back to the top.
+    if (f.evaluate().isEmpty) {
+      await t.drag(find.byType(ListView).first, const Offset(0, 3000));
+      for (var i = 0; i < 6; i++) {
+        await t.pump(const Duration(milliseconds: 50));
+      }
+    }
     expect(f, findsWidgets);
     await t.ensureVisible(f.first);
     await t.pump();

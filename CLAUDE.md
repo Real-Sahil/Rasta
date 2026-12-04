@@ -78,7 +78,7 @@ Tests: pure logic in `src/core` and `src/services` is covered by Vitest. For UI 
 - **Browser tests**: `npm run test:e2e` (Playwright, mocked OSRM/Nominatim/Open-Meteo/API, runs in CI after `npm run build`; install with `npm install --no-save playwright`; set `CHROMIUM_PATH` to use a preinstalled browser).
 
 ## Known gaps (not yet fixed)
-Transit station list is incomplete and fares are estimates; no transit routing; offline map packs and offline routing don't exist; the public OSRM/Nominatim/OpenFreeMap/OpenStreetMap-tile services have no SLA or commercial licence; Urdu/Punjabi wording and voice clips are unreviewed by native speakers; the legal text is not lawyer-reviewed.
+Transit station list is incomplete and fares are estimates; no transit routing; offline routing doesn't exist and the only offline map is the Flutter Lahore pack; the public OSRM/Nominatim/OpenFreeMap/OpenStreetMap-tile services have no SLA or commercial licence; Urdu/Punjabi wording and voice clips are unreviewed by native speakers; the legal text is not lawyer-reviewed.
 
 ## Routing UI: From / To and trip sharing
 - `origin` in the store (null = my location). A custom start gives a **preview only**: `startNavigation` returns `custom_origin` and the UI explains it. Route ids include the origin (`fromId`) so a stale route can't survive a start change. The vehicle is drawn on the route line (`session.snapped`), and a drag/zoom while driving pauses camera-follow until "Recenter" or 10 s.
@@ -156,3 +156,8 @@ Transit station list is incomplete and fares are estimates; no transit routing; 
 - `provider_usage`: the API counts each real Geoapify call per UTC day (edge-cache hits never reach it). `/admin.html` shows today vs the 3,000/day free tier and warns at 80%; when it runs out, search falls back to Nominatim. Rows older than 60 days are purged.
 - CI caches Gradle (`gradle/actions/setup-gradle` in `flutter.yml` and `android-release.yml`): Maven Central rate-limits GitHub runners (429).
 - Neon `buraq-pak` keeps 6 h of history (point-in-time restore); reports expire in ≤ 6 h anyway, so that is enough for now.
+
+## Offline map: Lahore (Flutter)
+- Info tab card (`ui/offline_map_card.dart`) saves the Lahore box (`core/offline_area.dart` `lahoreArea`, zoom 10-14; OpenFreeMap vector tiles stop at 14 and closer zooms are drawn from them) through maplibre_gl's offline API (`services/offline_maps.dart`, `MapLibreOfflineBackend`; native progress is 0-100). The card states the real tile count and the real saved size, never a guess, and says plainly that only the map works offline: directions, search, reports and weather still need internet.
+- A region left unfinished (app closed mid-download) shows as failed and is offered again; Remove deletes the region and clears the ambient cache. `OfflineMaps` takes a fake `OfflineBackend` in tests (`test/offline_maps_test.dart`).
+- Privacy paragraph 4 (mobile, en/ur/pa) mentions the saved tiles. Strings `off*` in `l10n_more.dart` (Urdu/Punjabi drafts). Not on web yet. Check on a real phone in airplane mode before calling it done.
